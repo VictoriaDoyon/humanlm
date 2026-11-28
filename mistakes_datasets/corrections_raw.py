@@ -11,6 +11,8 @@ import time
 import litellm
 from .extract_json import extract_json
 import mlflow
+from tqdm.rich import tqdm
+import math
 
 DATASET_NAME = "Corrections"
 DATASET_VERSION = "0.0.3"
@@ -112,7 +114,7 @@ class CorrectionsDataset:
             raise ValueError("You must include at least one raw task dataset")
 
         corr_list = []
-        for raw_tasks_dataset in self.raw_tasks_datasets: ## TODO: ADD PROGRESS BAR
+        for raw_tasks_dataset in tqdm(self.raw_tasks_datasets, desc=f"Raw tasks dataset", total=len(self.raw_tasks_datasets)):
             ds = pl.read_parquet(raw_tasks_dataset.parquet_file_path)
             answer_column = ds.get_column(raw_tasks_dataset.answer_field).alias("answer")
             correct_answer_column = ds.get_column(raw_tasks_dataset.correct_answer_field).alias("correct_answer_column")
@@ -129,13 +131,13 @@ class CorrectionsDataset:
 
             results = []
             batch_size = 100
-            for batch in inputs.iter_slices(n_rows=batch_size):
+            for batch in tqdm(inputs.iter_slices(n_rows=batch_size), desc=f"Batches", leave=False, total=math.ceil(inputs.height / batch_size)):
                 batch_results = await asyncio.gather(
                     *(self.generate_correction(row) for row in batch.iter_rows(named=True))
                 )
                 results.extend(batch_results)
             correction_column = pl.Series(
-                                "correction",
+                                "correction_column",
                                 [correction for correction, _ in results],
                                 dtype=pl.String,
                             )
@@ -238,6 +240,8 @@ if __name__ == "__main__":
     mlflow_service = MLFlowService(
         f"corrections-v{DATASET_VERSION}"
     )
+
+    print(len(args.raw_datasets))
 
     dataset = CorrectionsDataset(
         raw_tasks_datasets=args.raw_datasets,

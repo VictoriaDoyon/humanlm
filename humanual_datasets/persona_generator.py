@@ -279,9 +279,14 @@ class UserPersonaGenerator:
 
                 except Exception as e:
                     if i < self.num_retries - 1:
-                        if "vllm" in str(e).lower():
-                            print(f"vLLM exception; early stopping. E: {e}")
-                            raise e
+                        # # if "vllm" in str(e).lower():
+                        # #     if "Please reduce the length of the input prompt" in str(e).lower():
+                        # #         print("History too long, but keep going")
+                        # #         # Return default persona instead of raising
+                        # #         default_persona = get_default_persona()
+                        # #         return default_persona, cost_info 
+                        # #     print(f"vLLM exception; early stopping. E: {e}")
+                        # #     raise e
                         time.sleep(60)
                         llm_kwargs['temperature'] = max(llm_kwargs.get('temperature', 0), 0.2)
                         print(f"Error generating persona: {e} for {user_id}. Retrying...")

@@ -611,36 +611,36 @@ class YoutubeDataset:
                 all_entries.push_to_hub(self.push_to_hub, config_name=channel_name, split="split0", private=True)
 
 
-def complete_dataset(ds: pl.DataFrame, raw_hub: str) -> pl.DataFrame:
-    """
-    Populate the metadata into dataset `ds` based on post_id and user_id.
-    To efficiently join, you must add a `split` column to `ds` first.
-    """
-    config_names = get_dataset_config_names(raw_hub)
+# def complete_dataset(ds: pl.DataFrame, raw_hub: str) -> pl.DataFrame:
+#     """
+#     Populate the metadata into dataset `ds` based on post_id and user_id.
+#     To efficiently join, you must add a `split` column to `ds` first.
+#     """
+#     config_names = get_dataset_config_names(raw_hub)
 
-    entries = []
-    by_config_names = ds.partition_by(("__config_name__", "__split_name__"), as_dict=True)
-    for (config_name, split_name), rows in tqdm(by_config_names.items(), desc="Complete metadata", total=len(by_config_names)):
-        for prefix in ["videos_", "comments_", "video_transcripts_"]:
-            if f"{prefix}{config_name}" not in config_names:
-                raise ValueError(
-                    f"{prefix.capitalize()} subset for {config_name} not found in {raw_hub}. Available configs: {config_names}"
-                )
-        transcripts = load_dataset(raw_hub, name=f"video_transcripts_{config_name}", split=split_name).to_polars()
-        transcripts = {row["video_id"]: row for row in transcripts.iter_rows(named=True)}
-        for row in tqdm(rows.iter_rows(named=True), desc=f"Complete metadata for {config_name}", leave=False, total=len(rows)):
-            post_id = row["post_id"]
-            video_meta = json.loads(row["prompt"][0]["metadata"])
-            transcript = transcripts[post_id]["video_transcript"]
-            # Truncate transcript to 2048 words
-            words = transcript.split()
-            if len(words) > 2048:
-                transcript = " ".join(words[:2048])
-            video_meta["transcript"] = transcript
-            row["prompt"][0]["metadata"] = json.dumps(video_meta)
-            entries.append(row)
-    print(f"[{datetime.now()}] Completed metadata. Now converting back to entries...")
-    return pl.DataFrame(entries)
+#     entries = []
+#     by_config_names = ds.partition_by(("__config_name__", "__split_name__"), as_dict=True)
+#     for (config_name, split_name), rows in tqdm(by_config_names.items(), desc="Complete metadata", total=len(by_config_names)):
+#         for prefix in ["videos_", "comments_", "video_transcripts_"]:
+#             if f"{prefix}{config_name}" not in config_names:
+#                 raise ValueError(
+#                     f"{prefix.capitalize()} subset for {config_name} not found in {raw_hub}. Available configs: {config_names}"
+#                 )
+#         transcripts = load_dataset(raw_hub, name=f"video_transcripts_{config_name}", split=split_name).to_polars()
+#         transcripts = {row["video_id"]: row for row in transcripts.iter_rows(named=True)}
+#         for row in tqdm(rows.iter_rows(named=True), desc=f"Complete metadata for {config_name}", leave=False, total=len(rows)):
+#             post_id = row["post_id"]
+#             video_meta = json.loads(row["prompt"][0]["metadata"])
+#             transcript = transcripts[post_id]["video_transcript"]
+#             # Truncate transcript to 2048 words
+#             words = transcript.split()
+#             if len(words) > 2048:
+#                 transcript = " ".join(words[:2048])
+#             video_meta["transcript"] = transcript
+#             row["prompt"][0]["metadata"] = json.dumps(video_meta)
+#             entries.append(row)
+#     print(f"[{datetime.now()}] Completed metadata. Now converting back to entries...")
+#     return pl.DataFrame(entries)
 
 
 if __name__ == "__main__":

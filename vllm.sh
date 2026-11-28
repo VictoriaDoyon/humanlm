@@ -3,16 +3,16 @@
 set -Eeuo pipefail
 export VLLM_USE_V2_MODEL_RUNNER=1
 
-model="RedHatAI/gemma-4-12B-it-NVFP4"
+model="RedHatAI/gemma-4-31B-it-NVFP4"
 enable_auto_tool_choice=true
 tool_call_parser="gemma4"
 reasoning_parser="gemma4"
 chat_template="templates/examples/tool_chat_template_gemma4.jinja"
-gpu_memory_utilization="0.40"
+gpu_memory_utilization="0.80"
 kv_cache_dtype="fp8"
 port="8800"
-cache="/home/victoria/Repos/humanlm/cache"
-download_dir="/home/victoria/Repos/humanlm/cache"
+cache="/scratch/general/vast/u1645697/vllm_cache"
+download_dir="/scratch/general/vast/u1645697/vllm_cache"
 tensor_parallel_size="1"
 data_parallel_size=""
 use_rust=false
@@ -115,7 +115,7 @@ while (($# > 0)); do
             ;;
     esac
 done
-export HF_HOME="/home/victoria/Repos/humanlm/cache"
+export HF_HOME="/scratch/general/vast/u1645697/hf_cache"
 args=(
     "$model"
     --port "$port"
@@ -152,6 +152,6 @@ for opt_arg in "${optional_args[@]}"; do
     fi
 done
 
-args+=(--max-model-len 16384 --max-num-seqs 2)
+args+=(--max-model-len 131072 --max-num-seqs 2)
 
 vllm serve "${args[@]}"
