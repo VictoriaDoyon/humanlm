@@ -114,12 +114,14 @@ class CorrectionsDataset:
             raise ValueError("You must include at least one raw task dataset")
 
         corr_list = []
+        answers = []
+        inputs_list = []
         for raw_tasks_dataset in tqdm(self.raw_tasks_datasets, desc=f"Raw tasks dataset", total=len(self.raw_tasks_datasets)):
             ds = pl.read_parquet(raw_tasks_dataset.parquet_file_path)
             answer_column = ds.get_column(raw_tasks_dataset.answer_field).alias("answer")
             correct_answer_column = ds.get_column(raw_tasks_dataset.correct_answer_field).alias("correct_answer_column")
             is_correct_column = (answer_column == correct_answer_column).alias("is_correct_column")
-            input_column = ds.get_column(raw_tasks_dataset.input_field).alias("input_column")
+            input_column = ds.get_column(raw_tasks_dataset.input_field).alias("input")
             inputs = pl.DataFrame(
                 [
                     input_column.alias("original_input"),
@@ -141,8 +143,8 @@ class CorrectionsDataset:
                                 [correction for correction, _ in results],
                                 dtype=pl.String,
                             )
-            corr_list.append(answer_column) 
-            corr_list.append(input_column) 
+            answers.append(answer_column) 
+            inputs_list.append(input_column) 
             corr_list.append(
                 pl.DataFrame([is_correct_column, correct_answer_column, correction_column]).select(
                     pl.struct(
@@ -152,13 +154,11 @@ class CorrectionsDataset:
                     ).alias("correction_record")
                 ).to_series()
             )
-            corr_list.append(
-                            pl.Series("cost_usd", [cost["cost_usd"] for _, cost in results], dtype=pl.Float64),
-                            pl.Series("prompt_tokens", [cost["prompt_tokens"] for _, cost in results], dtype=pl.Int64),
-                            pl.Series("completion_tokens", [cost["completion_tokens"] for _, cost in results], dtype=pl.Int64),
-                            pl.Series("total_tokens", [cost["total_tokens"] for _, cost in results], dtype=pl.Int64),
-                        )
-        corrections = pl.DataFrame(corr_list, schema=SCHEMA)
+        
+        answers_df = pl.concat([s.to_frame() for s in answers], how="vertical") 
+        corr_df = pl.concat([s.to_frame() for s in corr_list], how="vertical") 
+        inputs_df = pl.concat([s.to_frame() for s in inputs_list], how="vertical") 
+        corrections = pl.concat([answers_df, corr_df, inputs_df], how="horizontal") 
         print(f"[{datetime.now()}] Memory before converting to Dataset: {memory_usage()}")
         if self.save_local or self.push_to_hub:
             mlflow_service.create_or_update_versioned_dataset(
